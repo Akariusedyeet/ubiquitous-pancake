@@ -26,7 +26,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ secrets.PRIVATE_REPO }}
-          token: ${{ secrets.GWASI_REPO_TOKEN }}
+          ref: master
+          ssh-key: ${{ secrets.GWASI_DEPLOY_KEY }}
           persist-credentials: false
 
       - uses: actions/setup-python@v5
