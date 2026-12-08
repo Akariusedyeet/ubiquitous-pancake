@@ -1,0 +1,62 @@
+name: update
+
+on:
+  workflow_dispatch:
+    inputs:
+      analyze:
+        description: "Also refresh query-planner statistics"
+        type: boolean
+        default: false
+      previous_db_url:
+        description: "Optional: previous database URL for index diffing"
+        type: string
+        required: false
+      backfill_minutes:
+        description: "Time budget (minutes) for historical backfill (0 = skip)"
+        type: string
+        default: "75"
+
+concurrency:
+  group: db-writer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+      REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+      REDDIT_USER_AGENT: ${{ secrets.REDDIT_USER_AGENT }}
+      ANALYZE: ${{ inputs.analyze }}
+      PREVIOUS_DB_URL: ${{ inputs.previous_db_url }}
+      BACKFILL_MINUTES: ${{ github.event.inputs.backfill_minutes || '75' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.PRIVATE_REPO }}
+          token: ${{ secrets.GWASI_REPO_TOKEN }}
+          persist-credentials: false
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v4
+        with:
+          path: cache
+          key: data-cache-${{ github.run_id }}
+          restore-keys: data-cache-
+
+      - name: Run update
+        run: bash .github/scripts/run-update.sh

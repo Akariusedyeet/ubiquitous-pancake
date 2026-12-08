@@ -1,0 +1,42 @@
+name: prepare
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report what would happen, change nothing"
+        type: boolean
+        default: true
+      analyze:
+        description: "Also refresh query-planner statistics"
+        type: boolean
+        default: false
+
+concurrency:
+  group: db-writer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      ANALYZE: ${{ inputs.analyze }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.PRIVATE_REPO }}
+          token: ${{ secrets.GWASI_REPO_TOKEN }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run prepare
+        run: bash .github/scripts/run-prepare.sh
