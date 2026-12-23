@@ -15,6 +15,14 @@ on:
         description: "Time budget (minutes) for historical backfill (0 = skip)"
         type: string
         default: "75"
+      embed_vectors:
+        description: "Embed pending post vectors before uploading (single-pass catch-up)"
+        type: boolean
+        default: true
+      embed_limit:
+        description: "Max posts to embed per update run (0 or blank = no cap)"
+        type: string
+        default: "5000"
 
 concurrency:
   group: db-writer
@@ -35,6 +43,8 @@ jobs:
       ANALYZE: ${{ inputs.analyze }}
       PREVIOUS_DB_URL: ${{ inputs.previous_db_url }}
       BACKFILL_MINUTES: ${{ github.event.inputs.backfill_minutes || '75' }}
+      EMBED_VECTORS: ${{ inputs.embed_vectors != false && 'true' || 'false' }}
+      EMBED_LIMIT: ${{ github.event.inputs.embed_limit || '5000' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -58,6 +68,13 @@ jobs:
           path: cache
           key: data-cache-${{ github.run_id }}
           restore-keys: data-cache-
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/huggingface
+            ~/.cache/fastembed
+          key: fastembed-BAAI/bge-small-en-v1.5-384
 
       - name: Run update
         run: bash .github/scripts/run-update.sh
