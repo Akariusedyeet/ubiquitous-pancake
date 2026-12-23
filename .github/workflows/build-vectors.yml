@@ -1,9 +1,6 @@
 name: build-vectors
 
 on:
-  workflow_run:
-    workflows: ["update"]
-    types: [completed]
   schedule:
     - cron: "37 12 * * *"
   workflow_dispatch:
@@ -38,7 +35,6 @@ permissions:
 
 jobs:
   vectors:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
