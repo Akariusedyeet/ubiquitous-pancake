@@ -1,0 +1,43 @@
+name: migrate-doltlite
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report whether migration is needed, change nothing"
+        type: boolean
+        default: true
+      analyze:
+        description: "Run ANALYZE before committing the initial DoltLite snapshot"
+        type: boolean
+        default: true
+
+concurrency:
+  group: db-writer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      ANALYZE: ${{ inputs.analyze }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.PRIVATE_REPO }}
+          ref: master
+          ssh-key: ${{ secrets.GWASI_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run migrate-doltlite
+        run: bash .github/scripts/run-migrate-doltlite.sh
