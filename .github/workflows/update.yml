@@ -3,26 +3,37 @@ name: update
 on:
   workflow_dispatch:
     inputs:
-      analyze:
-        description: "Also refresh query-planner statistics"
-        type: boolean
-        default: false
-      previous_db_url:
-        description: "Optional: previous database URL for index diffing"
+      mode:
+        description: "Update mode: delta (fast, no DB download) or legacy (full bucket sync)"
+        type: choice
+        options:
+          - delta
+          - legacy
+        default: delta
+      score_tolerance:
+        description: "Minimum score delta required to rewrite a post score"
         type: string
-        required: false
-      backfill_minutes:
-        description: "Time budget (minutes) for historical backfill (0 = skip)"
-        type: string
-        default: "75"
+        default: "25"
       embed_vectors:
-        description: "Embed pending post vectors before uploading (single-pass catch-up)"
+        description: "Embed new/missing active posts before pushing"
         type: boolean
         default: true
       embed_limit:
-        description: "Max posts to embed per update run (0 or blank = no cap)"
+        description: "Max posts to embed per update run"
         type: string
-        default: "5000"
+        default: "200"
+      analyze:
+        description: "Legacy only: also refresh query-planner statistics"
+        type: boolean
+        default: false
+      previous_db_url:
+        description: "Legacy only: previous database URL for index diffing"
+        type: string
+        required: false
+      backfill_minutes:
+        description: "Legacy only: time budget (minutes) for historical backfill (0 = skip)"
+        type: string
+        default: "0"
 
 concurrency:
   group: db-writer
@@ -37,14 +48,18 @@ jobs:
     timeout-minutes: 180
     env:
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      DAWNGASM_ADMIN_TOKEN: ${{ secrets.DAWNGASM_ADMIN_TOKEN }}
       REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
       REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
       REDDIT_USER_AGENT: ${{ secrets.REDDIT_USER_AGENT }}
+      SPACE_URL: https://onlydawn-shares.hf.space
+      UPDATE_MODE: ${{ inputs.mode || 'delta' }}
+      SCORE_TOLERANCE: ${{ inputs.score_tolerance || '25' }}
+      EMBED_VECTORS: ${{ inputs.embed_vectors != false && 'true' || 'false' }}
+      EMBED_LIMIT: ${{ inputs.embed_limit || '200' }}
       ANALYZE: ${{ inputs.analyze }}
       PREVIOUS_DB_URL: ${{ inputs.previous_db_url }}
-      BACKFILL_MINUTES: ${{ github.event.inputs.backfill_minutes || '75' }}
-      EMBED_VECTORS: ${{ inputs.embed_vectors != false && 'true' || 'false' }}
-      EMBED_LIMIT: ${{ github.event.inputs.embed_limit || '5000' }}
+      BACKFILL_MINUTES: ${{ inputs.backfill_minutes || '0' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,7 +68,8 @@ jobs:
           ssh-key: ${{ secrets.GWASI_DEPLOY_KEY }}
           persist-credentials: false
 
-      - name: Free disk space
+      - name: Free disk space (legacy mode only)
+        if: ${{ inputs.mode == 'legacy' }}
         run: |
           df -h /
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost /opt/hostedtoolcache/CodeQL
