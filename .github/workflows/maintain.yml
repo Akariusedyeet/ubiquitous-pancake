@@ -1,0 +1,67 @@
+name: maintain
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      tag_scores:
+        description: "Sync tag.score from post.score"
+        type: boolean
+        default: true
+      commit:
+        description: "Create a DoltLite commit"
+        type: boolean
+        default: true
+      gc:
+        description: "Run dolt_gc() after commit"
+        type: boolean
+        default: true
+      parquet:
+        description: "Rebuild DuckDB Parquet snapshots"
+        type: boolean
+        default: true
+      zst:
+        description: "Rebuild dawngasm.db.zst archive"
+        type: boolean
+        default: true
+      backup_bucket:
+        description: "Upload dawngasm.db backup snapshot to HF Bucket"
+        type: boolean
+        default: true
+
+concurrency:
+  group: db-writer
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  maintain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      DAWNGASM_ADMIN_TOKEN: ${{ secrets.DAWNGASM_ADMIN_TOKEN }}
+      SPACE_URL: https://onlydawn-shares.hf.space
+      MAINT_TAG_SCORES: ${{ inputs.tag_scores != false && 'true' || 'false' }}
+      MAINT_COMMIT: ${{ inputs.commit != false && 'true' || 'false' }}
+      MAINT_GC: ${{ inputs.gc != false && 'true' || 'false' }}
+      MAINT_PARQUET: ${{ inputs.parquet != false && 'true' || 'false' }}
+      MAINT_ZST: ${{ inputs.zst != false && 'true' || 'false' }}
+      MAINT_BACKUP: ${{ inputs.backup_bucket != false && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.PRIVATE_REPO }}
+          ref: master
+          ssh-key: ${{ secrets.GWASI_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run daily maintenance
+        run: bash .github/scripts/run-maintain.sh
